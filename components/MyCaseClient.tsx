@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import type { Dict } from "@/lib/i18n";
 import { caseData as fallback } from "@/lib/caseData";
-import { getCaseById, type CaseRecord } from "@/lib/casesStore";
+import { getCaseById } from "@/lib/casesStore";
 import CaseCard from "@/components/CaseCard";
 import { whatsappLink } from "@/lib/contact";
 
@@ -39,25 +39,37 @@ export default function MyCaseClient({
     const name = searchParams.get("name");
 
     if (id) {
-      const c: CaseRecord | undefined = getCaseById(id);
-      if (c) {
-        setData({
-          photo: c.photo || fallback.photo,
-          name: c.name,
-          id: c.identification,
-          country: c.country,
-          caseName: c.caseName,
-          active: c.active,
-          progress: c.progress,
-          currentStage: c.currentStage,
-        });
-        setSource("dashboard");
-        setHydrated(true);
-        return;
-      }
+      getCaseById(id).then((c) => {
+        if (c) {
+          setData({
+            photo: c.photo || fallback.photo,
+            name: c.name,
+            id: c.identification,
+            country: c.country,
+            caseName: c.caseName,
+            active: c.active,
+            progress: c.progress,
+            currentStage: c.currentStage,
+          });
+          setSource("dashboard");
+          setHydrated(true);
+        } else if (visa) {
+          fallbackToQuiz();
+        } else {
+          router.replace(`/${locale}/cuestionario`);
+        }
+      });
+      return;
     }
 
     if (visa) {
+      fallbackToQuiz();
+      return;
+    }
+
+    router.replace(`/${locale}/cuestionario`);
+
+    function fallbackToQuiz() {
       setData({
         photo: fallback.photo,
         name: fallback.name,
@@ -70,10 +82,7 @@ export default function MyCaseClient({
       });
       setSource("quiz");
       setHydrated(true);
-      return;
     }
-
-    router.replace(`/${locale}/cuestionario`);
   }, [searchParams, router, locale]);
 
   if (!hydrated || !data) {

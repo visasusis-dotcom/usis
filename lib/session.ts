@@ -1,33 +1,20 @@
-const KEY = "visas-edu:session";
+"use client";
 
-export type Session = {
-  userId: string;
-  username: string;
-  caseId: string;
-  loggedAt: number;
+import type { CaseRecord } from "./dbTypes";
+
+export type ClientSession = {
+  user: { id: string; username: string; caseId: string | null };
+  case: CaseRecord | null;
 };
 
-function isBrowser() {
-  return typeof window !== "undefined" && typeof localStorage !== "undefined";
+export async function fetchSession(): Promise<ClientSession | null> {
+  const res = await fetch("/api/auth/me", { cache: "no-store" });
+  if (!res.ok) return null;
+  const data = await res.json();
+  if (!data.user) return null;
+  return data;
 }
 
-export function getSession(): Session | null {
-  if (!isBrowser()) return null;
-  try {
-    const raw = localStorage.getItem(KEY);
-    if (!raw) return null;
-    return JSON.parse(raw);
-  } catch {
-    return null;
-  }
-}
-
-export function setSession(s: Session) {
-  if (!isBrowser()) return;
-  localStorage.setItem(KEY, JSON.stringify(s));
-}
-
-export function clearSession() {
-  if (!isBrowser()) return;
-  localStorage.removeItem(KEY);
+export async function logout(): Promise<void> {
+  await fetch("/api/auth/logout", { method: "POST" });
 }

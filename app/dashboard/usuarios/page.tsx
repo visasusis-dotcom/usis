@@ -18,17 +18,17 @@ export default function UsersPage() {
   const [cases, setCases] = useState<CaseRecord[]>([]);
   const [mode, setMode] = useState<Mode>({ kind: "list" });
   const [hydrated, setHydrated] = useState(false);
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    setUsers(getAllUsers());
-    setCases(getAllCases());
-    setHydrated(true);
+    refresh().then(() => setHydrated(true));
   }, []);
 
-  function refresh() {
-    setUsers(getAllUsers());
-    setCases(getAllCases());
+  async function refresh() {
+    const [u, c] = await Promise.all([getAllUsers(), getAllCases()]);
+    setUsers(u);
+    setCases(c);
   }
 
   if (!hydrated) return <p className="text-slate-500">Cargando…</p>;
@@ -37,18 +37,13 @@ export default function UsersPage() {
     return (
       <Section title="Nuevo usuario">
         <UserForm
-          initial={{
-            username: "",
-            password: "",
-            code: "",
-            caseId: "",
-            fullName: "",
-          }}
+          initial={{ username: "", password: "", code: "", caseId: "", fullName: "" }}
           cases={cases}
           isEditing={false}
-          submitLabel="Crear usuario"
+          submitLabel={busy ? "Creando…" : "Crear usuario"}
           error={error}
           onSubmit={async (d: UserDraft) => {
+            setBusy(true);
             setError(null);
             const r = await createUser({
               username: d.username,
@@ -57,11 +52,12 @@ export default function UsersPage() {
               caseId: d.caseId,
               fullName: d.fullName,
             });
+            setBusy(false);
             if ("error" in r) {
               setError(r.error);
               return;
             }
-            refresh();
+            await refresh();
             setMode({ kind: "list" });
           }}
           onCancel={() => {
@@ -91,14 +87,15 @@ export default function UsersPage() {
             username: u.username,
             password: "",
             code: u.code,
-            caseId: u.caseId,
+            caseId: u.caseId || "",
             fullName: u.fullName || "",
           }}
           cases={cases}
           isEditing={true}
-          submitLabel="Guardar cambios"
+          submitLabel={busy ? "Guardando…" : "Guardar cambios"}
           error={error}
           onSubmit={async (d: UserDraft) => {
+            setBusy(true);
             setError(null);
             const patch: Parameters<typeof updateUser>[1] = {
               username: d.username,
@@ -108,11 +105,12 @@ export default function UsersPage() {
             };
             if (d.password) patch.password = d.password;
             const r = await updateUser(u.id, patch);
-            if (r && "error" in r) {
+            setBusy(false);
+            if ("error" in r) {
               setError(r.error);
               return;
             }
-            refresh();
+            await refresh();
             setMode({ kind: "list" });
           }}
           onCancel={() => {
@@ -188,7 +186,7 @@ export default function UsersPage() {
                           />
                         </span>
                       ) : (
-                        <span className="text-red-600">⚠ caso inexistente</span>
+                        <span className="text-red-600">⚠ sin caso</span>
                       )}
                     </td>
                     <td className="px-4 py-3 text-right space-x-1">
@@ -199,10 +197,10 @@ export default function UsersPage() {
                         Editar
                       </button>
                       <button
-                        onClick={() => {
+                        onClick={async () => {
                           if (confirm(`¿Eliminar al usuario ${u.username}?`)) {
-                            deleteUser(u.id);
-                            refresh();
+                            await deleteUser(u.id);
+                            await refresh();
                           }
                         }}
                         className="text-xs font-semibold text-red-700 px-3 py-1 rounded-md border border-red-200 hover:bg-red-50"

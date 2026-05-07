@@ -1,85 +1,63 @@
-export type CaseRecord = {
-  id: string;
-  photo: string;
-  name: string;
-  identification: string;
-  country: string;
-  caseName: string;
-  active: boolean;
-  progress: number;
-  currentStage: number;
-  birthDate?: string;
-  caseDate?: string;
-  createdAt: number;
-  updatedAt: number;
-};
+"use client";
 
-const KEY = "visas-edu:cases";
+import type { CaseRecord } from "./dbTypes";
+export type { CaseRecord } from "./dbTypes";
 
-function isBrowser() {
-  return typeof window !== "undefined" && typeof localStorage !== "undefined";
+export type CaseDraft = Omit<CaseRecord, "id" | "createdAt" | "updatedAt">;
+
+export async function getAllCases(): Promise<CaseRecord[]> {
+  const res = await fetch("/api/cases", { cache: "no-store" });
+  if (!res.ok) return [];
+  const data = await res.json();
+  return data.cases || [];
 }
 
-export function getAllCases(): CaseRecord[] {
-  if (!isBrowser()) return [];
-  try {
-    const raw = localStorage.getItem(KEY);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    return [];
-  }
+export async function getCaseById(id: string): Promise<CaseRecord | undefined> {
+  const res = await fetch(`/api/cases/${id}`, { cache: "no-store" });
+  if (!res.ok) return undefined;
+  const data = await res.json();
+  return data.case;
 }
 
-function persist(cases: CaseRecord[]) {
-  if (!isBrowser()) return;
-  localStorage.setItem(KEY, JSON.stringify(cases));
+export async function createCase(
+  draft: CaseDraft
+): Promise<CaseRecord | { error: string }> {
+  const res = await fetch("/api/cases", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(draft),
+  });
+  const data = await res.json();
+  if (!res.ok) return { error: data.error || "Error al crear el caso" };
+  return data.case;
 }
 
-export function getCaseById(id: string): CaseRecord | undefined {
-  return getAllCases().find((c) => c.id === id);
-}
-
-export function createCase(
-  data: Omit<CaseRecord, "id" | "createdAt" | "updatedAt">
-): CaseRecord {
-  const now = Date.now();
-  const id = `c-${now.toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
-  const record: CaseRecord = { ...data, id, createdAt: now, updatedAt: now };
-  const cases = getAllCases();
-  cases.unshift(record);
-  persist(cases);
-  return record;
-}
-
-export function updateCase(
+export async function updateCase(
   id: string,
-  patch: Partial<Omit<CaseRecord, "id" | "createdAt">>
-): CaseRecord | undefined {
-  const cases = getAllCases();
-  const i = cases.findIndex((c) => c.id === id);
-  if (i === -1) return undefined;
-  cases[i] = { ...cases[i], ...patch, updatedAt: Date.now() };
-  persist(cases);
-  return cases[i];
+  patch: Partial<CaseDraft>
+): Promise<CaseRecord | { error: string }> {
+  const res = await fetch(`/api/cases/${id}`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(patch),
+  });
+  const data = await res.json();
+  if (!res.ok) return { error: data.error || "Error al actualizar" };
+  return data.case;
 }
 
-export function deleteCase(id: string): boolean {
-  const cases = getAllCases();
-  const next = cases.filter((c) => c.id !== id);
-  if (next.length === cases.length) return false;
-  persist(next);
-  return true;
+export async function deleteCase(id: string): Promise<boolean> {
+  const res = await fetch(`/api/cases/${id}`, { method: "DELETE" });
+  return res.ok;
 }
 
-export function emptyCase(): Omit<CaseRecord, "id" | "createdAt" | "updatedAt"> {
+export function emptyCase(): CaseDraft {
   return {
-    photo: "",
     name: "",
     identification: "",
     country: "",
     caseName: "",
+    photo: "",
     active: true,
     progress: 0,
     currentStage: 0,

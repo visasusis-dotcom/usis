@@ -20,14 +20,15 @@ export default function DashboardPage() {
   const [cases, setCases] = useState<CaseRecord[]>([]);
   const [mode, setMode] = useState<Mode>({ kind: "list" });
   const [hydrated, setHydrated] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    setCases(getAllCases());
-    setHydrated(true);
+    refresh().then(() => setHydrated(true));
   }, []);
 
-  function refresh() {
-    setCases(getAllCases());
+  async function refresh() {
+    setCases(await getAllCases());
   }
 
   if (!hydrated) {
@@ -37,15 +38,26 @@ export default function DashboardPage() {
   if (mode.kind === "new") {
     return (
       <Section title="Nuevo caso">
+        {error && <div className="callout callout-warn text-sm mb-4">⚠️ {error}</div>}
         <CaseForm
           initial={emptyCase()}
-          submitLabel="Crear caso"
-          onSubmit={(draft) => {
-            createCase(draft);
-            refresh();
+          submitLabel={busy ? "Creando…" : "Crear caso"}
+          onSubmit={async (draft) => {
+            setBusy(true);
+            setError(null);
+            const r = await createCase(draft);
+            setBusy(false);
+            if ("error" in r) {
+              setError(r.error);
+              return;
+            }
+            await refresh();
             setMode({ kind: "list" });
           }}
-          onCancel={() => setMode({ kind: "list" })}
+          onCancel={() => {
+            setError(null);
+            setMode({ kind: "list" });
+          }}
         />
       </Section>
     );
@@ -71,18 +83,31 @@ export default function DashboardPage() {
       active: c.active,
       progress: c.progress,
       currentStage: c.currentStage,
+      birthDate: c.birthDate || "",
+      caseDate: c.caseDate || "",
     };
     return (
       <Section title={`Editar: ${c.name}`}>
+        {error && <div className="callout callout-warn text-sm mb-4">⚠️ {error}</div>}
         <CaseForm
           initial={initial}
-          submitLabel="Guardar cambios"
-          onSubmit={(draft) => {
-            updateCase(c.id, draft);
-            refresh();
+          submitLabel={busy ? "Guardando…" : "Guardar cambios"}
+          onSubmit={async (draft) => {
+            setBusy(true);
+            setError(null);
+            const r = await updateCase(c.id, draft);
+            setBusy(false);
+            if ("error" in r) {
+              setError(r.error);
+              return;
+            }
+            await refresh();
             setMode({ kind: "list" });
           }}
-          onCancel={() => setMode({ kind: "list" })}
+          onCancel={() => {
+            setError(null);
+            setMode({ kind: "list" });
+          }}
         />
       </Section>
     );
@@ -180,10 +205,10 @@ export default function DashboardPage() {
                   Editar
                 </button>
                 <button
-                  onClick={() => {
+                  onClick={async () => {
                     if (confirm(`¿Eliminar el caso de ${c.name}?`)) {
-                      deleteCase(c.id);
-                      refresh();
+                      await deleteCase(c.id);
+                      await refresh();
                     }
                   }}
                   className="flex-1 text-xs font-semibold text-red-700 px-3 py-1.5 rounded-md border border-red-200 hover:bg-red-50"

@@ -2,8 +2,6 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { authenticate } from "@/lib/usersStore";
-import { setSession } from "@/lib/session";
 
 export default function LoginForm({ locale }: { locale: string }) {
   const router = useRouter();
@@ -18,23 +16,21 @@ export default function LoginForm({ locale }: { locale: string }) {
     setBusy(true);
     setError(null);
     try {
-      const u = await authenticate(username, password, code);
-      if (!u) {
-        setError(
-          "Datos incorrectos. Verifica tu usuario, contraseña y código."
-        );
+      const res = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ username, password, code }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error || "No se pudo iniciar sesión.");
         setBusy(false);
         return;
       }
-      setSession({
-        userId: u.id,
-        username: u.username,
-        caseId: u.caseId,
-        loggedAt: Date.now(),
-      });
       router.push(`/${locale}/perfil`);
+      router.refresh();
     } catch {
-      setError("Ocurrió un error. Intenta de nuevo.");
+      setError("Error de conexión. Intenta de nuevo.");
       setBusy(false);
     }
   }
