@@ -1,0 +1,59 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: light;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  @apply text-slate-800 bg-white antialiased;
+}
+
+a {
+  @apply text-brand-600;
+}
+a:hover {
+  @apply underline;
+}
+
+h1, h2, h3, h4 {
+  @apply text-brand-600;
+}
+
+@layer components {
+  .container-base {
+    @apply max-w-[1180px] mx-auto px-5;
+  }
+  .btn-primary {
+    @apply inline-block bg-brand-600 text-white font-semibold px-5 py-2.5 rounded-lg hover:bg-brand-700 hover:no-underline;
+  }
+  .btn-accent {
+    @apply inline-block bg-accent-500 text-slate-900 font-semibold px-5 py-2.5 rounded-lg hover:bg-accent-600 hover:no-underline;
+  }
+  .tag {
+    @apply inline-block bg-brand-50 text-brand-600 text-xs font-medium px-2.5 py-0.5 rounded-full;
+  }
+  .tag-warn {
+    @apply bg-yellow-100 text-yellow-800;
+  }
+  .tag-ok {
+    @apply bg-green-100 text-green-800;
+  }
+  .visa-card {
+    @apply bg-white border border-slate-200 border-l-4 border-l-brand-500 rounded-xl px-6 py-5 my-4 shadow-sm;
+  }
+  .callout {
+    @apply bg-brand-50 border-l-4 border-brand-500 rounded-md px-5 py-4 my-4 text-slate-700;
+  }
+  .callout-warn {
+    @apply bg-yellow-50 border-yellow-500 text-yellow-900;
+  }
+  .input {
+    @apply w-full border border-slate-300 rounded-md px-3 py-2 text-sm bg-white outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20;
+  }
+}
